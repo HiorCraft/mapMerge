@@ -1,0 +1,39 @@
+# Builds the mod and publishes a GitHub Release whenever a version tag is pushed,
+# e.g.  git tag v1.0.0 && git push origin v1.0.0
+# The tag (without the leading "v") becomes the mod version.
+
+name: release
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: build
+        run: ./gradlew build -Pversion="${GITHUB_REF_NAME#v}"
+      - name: publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME"
+          addon-fabric/build/libs/mapmerge-*.jar
+          --title "mapMerge ${GITHUB_REF_NAME#v}"
+          --generate-notes
+          --verify-tag
