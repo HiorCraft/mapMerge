@@ -1,12 +1,14 @@
-# Builds the mod and publishes a GitHub Release whenever a version tag is pushed,
-# e.g.  git tag v1.0.0 && git push origin v1.0.0
-# The tag (without the leading "v") becomes the mod version.
+# Publishes a GitHub Release when a version branch (v/<minecraft version>, e.g. v/26.4.1) is pushed.
+#
+# The mod version comes from "version" in gradle.properties. A release is only created if that
+# version has not been released for this Minecraft version yet - so to publish a new release,
+# raise "version" in gradle.properties and push. Pushes without a version bump just skip.
 
 name: release
 on:
   push:
-    tags:
-      - 'v[0-9]*'
+    branches:
+      - 'v/**'
 
 permissions:
   contents: write
@@ -14,26 +16,44 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: checkout repository
         uses: actions/checkout@v6
+      - name: determine version
+        id: version
+        run: |
+          mod_version="$(grep -E '^version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
+          mc_version="${GITHUB_REF_NAME#v/}"
+          tag="v${mod_version}-${mc_version}"
+          echo "full=${mod_version}+${mc_version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $tag already exists - nothing to do."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: validate gradle wrapper
+        if: steps.version.outputs.publish == 'true'
         uses: gradle/actions/wrapper-validation@v6
       - name: setup jdk
+        if: steps.version.outputs.publish == 'true'
         uses: actions/setup-java@v5
         with:
           java-version: '25'
           distribution: 'microsoft'
-      - name: make gradle wrapper executable
-        run: chmod +x ./gradlew
       - name: build
-        run: ./gradlew build -Pversion="${GITHUB_REF_NAME#v}"
+        if: steps.version.outputs.publish == 'true'
+        run: |
+          chmod +x ./gradlew
+          ./gradlew build -Pversion="${{ steps.version.outputs.full }}"
       - name: publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
+        if: steps.version.outputs.publish == 'true'
         run: >
-          gh release create "$GITHUB_REF_NAME"
+          gh release create "${{ steps.version.outputs.tag }}"
           addon-fabric/build/libs/mapmerge-*.jar
-          --title "mapMerge ${GITHUB_REF_NAME#v}"
+          --target "$GITHUB_SHA"
+          --title "mapMerge ${{ steps.version.outputs.full }}"
           --generate-notes
-          --verify-tag
