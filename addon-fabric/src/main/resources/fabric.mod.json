@@ -1,0 +1,40 @@
+{
+	"schemaVersion": 1,
+	"id": "mapmerge",
+	"version": "${version}",
+	"name": "mapMerge",
+	"description": "Addon for Xaero's World Map and Minimap: merges several maps of one server, including their waypoints, into one new map. Contains no code and no files from Xaero.",
+	"authors": [
+		"hiorcraft"
+	],
+	"license": "All-Rights-Reserved",
+	"icon": "assets/mapmerge/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			{
+				"value": "dev.hiorcraft.mapmerge.MapMergeClient",
+				"adapter": "kotlin"
+			}
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4.1",
+		"java": ">=25",
+		"fabric-api": "*",
+		"fabric-language-kotlin": "*",
+		"xaeroworldmap": "*"
+	},
+	"suggests": {
+		"xaerominimap": "*"
+	},
+	"custom": {
+		"mapmerge": {
+			"tested": {
+				"xaeroworldmap": ">=1.47.5 <1.48.0",
+				"xaerominimap": ">=26.6.4 <26.7.0"
+			}
+		}
+	}
+}
